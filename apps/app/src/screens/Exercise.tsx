@@ -21,7 +21,9 @@ import { Button } from '../components/Button';
 import { Countdown, type Progress } from '../components/Countdown';
 import { Demo } from '../components/Demo';
 import { ExerciseVideo } from '../components/ExerciseVideo';
+import { LadderReps } from '../components/LadderReps';
 import { describeSet, SetRow, type Unit } from '../components/SetRow';
+import { SetBlocks } from '../components/SetBlocks';
 import { RoundsTimer } from '../components/RoundsTimer';
 import { Stepper } from '../components/Stepper';
 import { useData } from '../data/Data';
@@ -113,9 +115,10 @@ export function Exercise({ step, workoutId, heading, noRest, onNext, onPrevious,
     findRepMax ??
     (halfRepSets && firstReps !== undefined && sets.sets && done.length >= sets.sets.max
       ? Math.max(Math.round(firstReps / 2), 1)
-      : sets.target && sets.target.kind !== 'max'
-        ? sets.target.max
-        : (last?.reps ?? 10));
+      : sets.ladder
+        ? 0 // Added up rung by rung.
+        : (sets.setTargets?.[done.length]?.max ??
+          (sets.target && sets.target.kind !== 'max' ? sets.target.max : (last?.reps ?? 10))));
   const [chosenKg, setChosenKg] = useState<number>();
   const [chosenReps, setChosenReps] = useState<number>();
   const currentKg = chosenKg ?? proposedKg;
@@ -240,7 +243,7 @@ export function Exercise({ step, workoutId, heading, noRest, onNext, onPrevious,
   const z = useSizes();
   const halfText = halfRepSets ? ` + ${halfRepSets} × metà ripetizioni` : '';
   const setsText =
-    sets.sets && sets.target && !findRepMax
+    sets.sets && sets.target && !sets.setTargets && !findRepMax
       ? `${sets.sets.min === sets.sets.max ? sets.sets.max : `${sets.sets.min}-${sets.sets.max}`} × ${describeTarget(sets.target)}${halfText}`
       : undefined;
   const thenText = sets.thenReps && describeTarget({ kind: 'reps', ...sets.thenReps });
@@ -312,6 +315,7 @@ export function Exercise({ step, workoutId, heading, noRest, onNext, onPrevious,
           </Text>
         ) : null}
         <View style={[styles.chips, { gap: z.space(2) }]}>
+          {sets.setTargets && !findRepMax ? <SetBlocks setTargets={sets.setTargets} done={done.length} /> : null}
           {setsText ? <Chip value={thenText ? `${setsText} + ${thenText}` : setsText} highlight /> : null}
           {planLoad && !findRepMax ? <Chip label="Carico" value={planLoad} /> : null}
           {step.restMissing ? (
@@ -473,11 +477,15 @@ export function Exercise({ step, workoutId, heading, noRest, onNext, onPrevious,
                 onPress={startRounds}
               />
             ) : null}
+            {sets.ladder && !findRepMax ? (
+              <LadderReps key={done.length} rungs={sets.ladder} total={currentReps} onChange={setChosenReps} />
+            ) : null}
             <Button
               title={
                 totalSets ? `Registra serie ${done.length + 1} di ${totalSets}` : `Registra serie ${done.length + 1}`
               }
               variant={(unit === 'seconds' || sets.intervals) && !noRest ? 'outline' : 'solid'}
+              disabled={!!sets.ladder && !currentReps}
               onPress={() => logSet()}
             />
             {findRepMax && last ? (
