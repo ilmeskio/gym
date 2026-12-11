@@ -15,6 +15,7 @@ import {
   repMaxAdvice,
   secondPartId,
   session,
+  setBlocks,
   stepDetails,
   supersetParts,
   youtubeId,
@@ -58,6 +59,47 @@ describe('readSets', () => {
     expect(reading.thenReps).toBeUndefined();
     expect(reading.sets).toEqual({ min: 1, max: 1 });
     expect(readSets('3x10').halfRepSets).toBeUndefined();
+  });
+
+  it('reads groups of sets with different reps, one target per set', () => {
+    expect(readSets('3x3,2x2')).toEqual({
+      sets: { min: 5, max: 5 },
+      target: { kind: 'reps', min: 2, max: 3 },
+      setTargets: [3, 3, 3, 2, 2].map((n) => ({ min: n, max: n })),
+    });
+    expect(readSets('1x4.1x3.1x4.1x3').setTargets?.map((t) => t.max)).toEqual([4, 3, 4, 3]);
+    expect(readSets('1x8/10, 2x6/8').setTargets).toEqual([
+      { min: 8, max: 10 },
+      { min: 6, max: 8 },
+      { min: 6, max: 8 },
+    ]);
+    expect(readSets('3x10').setTargets).toBeUndefined();
+  });
+
+  it('puts together the sets in a row with the same reps', () => {
+    const blocksOf = (text: string) => setBlocks(readSets(text).setTargets ?? []);
+    expect(blocksOf('3x3,2x2')).toEqual([
+      { from: 0, sets: 3, reps: { min: 3, max: 3 } },
+      { from: 3, sets: 2, reps: { min: 2, max: 2 } },
+    ]);
+    expect(blocksOf('1x4,1x3,1x4').map((b) => [b.from, b.sets, b.reps.max])).toEqual([
+      [0, 1, 4],
+      [1, 1, 3],
+      [2, 1, 4],
+    ]);
+  });
+
+  it('reads a ladder: how many, and the reps of each rung, which go on at the same pace after "ecc."', () => {
+    const text = 'metodo ladder 2x(2,4,6,8 ecc.): ti fermi quando non chiudi una serie';
+    const { sets, ladder, note } = readSets(text);
+    expect(sets).toEqual({ min: 2, max: 2 });
+    expect(ladder?.slice(0, 6)).toEqual([2, 4, 6, 8, 10, 12]);
+    expect(note).toBe(text);
+    expect(readSets('ladder 3x(1,2,3)')).toEqual({
+      sets: { min: 3, max: 3 },
+      ladder: [1, 2, 3],
+      note: 'ladder 3x(1,2,3)',
+    });
   });
 
   it('reads the reps of the exercise that follows in a superset', () => {

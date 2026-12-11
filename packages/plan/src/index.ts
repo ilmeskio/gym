@@ -48,11 +48,15 @@ export type Intervals = { reps: number; every: number; minutes: number };
 export type SetsReading = {
   sets?: Range;
   target?: Target;
+  /** Groups of sets with different reps (`3x3,2x2`): the reps of each set, in order; `target` spans them all. */
+  setTargets?: Range[];
   note?: string;
   then?: ThenHold;
   /** The reps of the exercise done straight after each set, in a superset: `3x8/12+8/12`. */
   thenReps?: Range;
   intervals?: Intervals;
+  /** A ladder (`ladder 2x(2,4,6,8 ecc.)`): the reps of each rung; `sets` says how many ladders. */
+  ladder?: number[];
   /** Sets after the first, each with half its reps: `1xmax + 3 x metà rep prima serie`. */
   halfRepSets?: number;
 };
@@ -66,13 +70,45 @@ const SETS = /^(\d+)(?:\/(\d+))?\s*x\s*(?:(max)|(\d+)(?:\/(\d+))?\s*(")?)/i;
 const THEN_HOLD = /^\+\s*(\d+)\s*"\s*(a lato|per lato)?\s*(.*)$/i;
 const THEN_REPS = /^\+\s*(\d+)(?:\/(\d+))?(?![\d/]|\s*")/;
 const HALF_REP_SETS = /^\+?\s*(\d+)\s*x\s*metà\s*rep/i;
+// Groups like `3x3,2x2`; the trainer also separates them with a dot.
+const GROUP = String.raw`(\d+)\s*x\s*(\d+)(?:\/(\d+))?`;
+const MIXED_SETS = new RegExp(String.raw`^${GROUP}(?:\s*[,.]\s*${GROUP})+$`, 'i');
 const INTERVALS = /^(\d+)\s*rep\w*\s+ogni\s+(\d+)\s*"\s*x\s*(\d+)\s*min/i;
+
+const LADDER = /\bladder\s+(\d+)\s*x\s*\(\s*(\d+(?:\s*,\s*\d+)+)\s*,?\s*(ecc|etc|\.\.\.|…)?/i;
+// A ladder with "ecc." goes on until a rung is not closed: more rungs than anyone climbs.
+const LADDER_RUNGS = 12;
+
+function readLadder(text: string): SetsReading | undefined {
+  const m = LADDER.exec(text);
+  if (!m) return undefined;
+  const ladder = m[2].split(',').map(Number);
+  const step = ladder[ladder.length - 1] - ladder[ladder.length - 2];
+  while (m[3] && step > 0 && ladder.length < LADDER_RUNGS) ladder.push(ladder[ladder.length - 1] + step);
+  return { sets: range(m[1]), note: text, ladder };
+}
 
 export function readSets(text: string | undefined): SetsReading {
   const clean = text?.trim();
   if (!clean) return {};
+  if (MIXED_SETS.test(clean)) {
+    const setTargets = [...clean.matchAll(new RegExp(GROUP, 'gi'))].flatMap(([, sets, min, max]) =>
+      Array.from({ length: Number(sets) }, () => range(min, max)),
+    );
+    return {
+      sets: { min: setTargets.length, max: setTargets.length },
+      target: {
+        kind: 'reps',
+        min: Math.min(...setTargets.map((t) => t.min)),
+        max: Math.max(...setTargets.map((t) => t.max)),
+      },
+      setTargets,
+    };
+  }
   const m = SETS.exec(clean);
   if (!m) {
+    const ladder = readLadder(clean);
+    if (ladder) return ladder;
     const i = INTERVALS.exec(clean);
     return i
       ? { note: clean, intervals: { reps: Number(i[1]), every: Number(i[2]), minutes: Number(i[3]) } }
@@ -90,6 +126,20 @@ export function readSets(text: string | undefined): SetsReading {
   const thenReps = !half && !then && THEN_REPS.exec(note);
   if (thenReps) reading.thenReps = range(thenReps[1], thenReps[2]);
   return reading;
+}
+
+/** Sets in a row with the same reps; `from` is the index of the first one. */
+export type SetBlock = { from: number; sets: number; reps: Range };
+
+/** The blocks of sets with different reps (`setTargets`), in order: `3x3,2x2` is two blocks. */
+export function setBlocks(setTargets: Range[]): SetBlock[] {
+  const blocks: SetBlock[] = [];
+  for (const [index, reps] of setTargets.entries()) {
+    const current = blocks.at(-1);
+    if (current && current.reps.min === reps.min && current.reps.max === reps.max) current.sets++;
+    else blocks.push({ from: index, sets: 1, reps });
+  }
+  return blocks;
 }
 
 const SUPERSET = /\s+in\s+super\s*set\s+con\s+/i;

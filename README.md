@@ -155,6 +155,9 @@ spunta con la data. Da lì si può anche ricominciare da oggi o scegliere un'alt
   ha carico e ripetizioni per ciascun esercizio, e un "trova N rm" cerca l'RM di entrambi. Le serie
   del secondo esercizio di un superset, anche della tenuta che segue ogni serie (il side plank), si
   registrano con l'id dell'esercizio seguito da `~2`.
+- Gruppi di serie con ripetizioni diverse (`3x3,2x2`, o con il punto, `1x4.1x3`) si contano tutti, qui 5
+  serie, e ogni serie propone le sue ripetizioni. Si vede il gruppo a cui sei; un tocco li apre tutti in
+  colonna.
 - Una serie al massimo seguita da serie a metà ripetizioni (`1xmax + 3 x metà rep prima serie`) conta
   tutte le serie, con il recupero dopo ognuna; le serie a metà partono dalla metà delle ripetizioni
   della prima.
@@ -163,6 +166,9 @@ spunta con la data. Da lì si può anche ricominciare da oggi o scegliere un'alt
   dura per intero i secondi scritti (30"). Un segnale avvia il giro dopo, che aspetta di nuovo
   "Fatto". Le ripetizioni dei giri segnati come fatti diventano una serie, e con quella l'esercizio
   è finito.
+- Una scala (`ladder 2x(2,4,6,8 ecc.)`) è una serie per scala, con le ripetizioni sommate gradino per
+  gradino: un tocco aggiunge il gradino chiuso, "Non finito" chiede quante ne hai fatte dell'ultimo.
+  Con "ecc." i gradini continuano con lo stesso passo, fino a 12.
 
 ## Pubblicazione
 
